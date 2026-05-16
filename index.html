@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GéoLLM Evaluator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: #1a1f2e; border-bottom: 1px solid #2d3748; padding: 14px 24px; display: flex; align-items: center; gap: 12px; }
+  .header-icon { width: 36px; height: 36px; background: #4f46e5; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .header-title { font-size: 18px; font-weight: 700; color: #fff; }
+  .header-sub { font-size: 12px; color: #94a3b8; }
+
+  /* API KEY BAR */
+  .api-bar { background: #161b2e; border-bottom: 1px solid #2d3748; padding: 10px 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .api-bar label { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+  .api-bar input { flex: 1; min-width: 200px; max-width: 400px; background: #0f1117; border: 1px solid #2d3748; border-radius: 7px; color: #e2e8f0; font-size: 12px; padding: 7px 12px; outline: none; }
+  .api-bar input:focus { border-color: #4f46e5; }
+  .api-status { font-size: 11px; padding: 4px 10px; border-radius: 20px; font-weight: 600; }
+  .api-status.ok { background: #14532d; color: #4ade80; }
+  .api-status.missing { background: #431407; color: #fb923c; }
+  .api-bar .info-link { font-size: 11px; color: #60a5fa; text-decoration: none; }
+  .api-bar .info-link:hover { text-decoration: underline; }
+
+  /* TABS */
+  .tabs { display: flex; background: #1a1f2e; border-bottom: 1px solid #2d3748; padding: 0 24px; overflow-x: auto; }
+  .tab { padding: 13px 18px; cursor: pointer; font-size: 13px; font-weight: 500; color: #94a3b8; border-bottom: 2px solid transparent; white-space: nowrap; transition: color 0.15s; }
+  .tab.active { color: #818cf8; border-bottom-color: #818cf8; }
+  .tab:hover:not(.active) { color: #cbd5e1; }
+
+  /* CONTENT */
+  .content { padding: 20px 24px; max-width: 1020px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  .card-title { font-size: 13px; font-weight: 600; color: #94a3b8; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 12px; }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+  .badge-blue   { background: #1e3a5f; color: #60a5fa; }
+  .badge-green  { background: #14532d; color: #4ade80; }
+  .badge-orange { background: #431407; color: #fb923c; }
+  .badge-purple { background: #2e1065; color: #c084fc; }
+  .badge-teal   { background: #134e4a; color: #2dd4bf; }
+  .badge-err-none   { background: #14532d; color: #4ade80; }
+  .badge-err-calcul { background: #431407; color: #fb923c; }
+  .badge-err-logique { background: #1e3a5f; color: #60a5fa; }
+  .badge-err-visuelle { background: #2e1065; color: #c084fc; }
+
+  /* PROBLEM GRID */
+  .problem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  .problem-card { background: #0f1117; border: 1px solid #2d3748; border-radius: 10px; padding: 13px; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+  .problem-card:hover { border-color: #4f46e5; }
+  .problem-card.selected { border-color: #818cf8; background: #1e1b4b; }
+  .problem-num { font-size: 11px; color: #64748b; margin-bottom: 5px; }
+  .problem-text { font-size: 12px; color: #e2e8f0; line-height: 1.5; margin-bottom: 8px; }
+
+  /* LLM SELECTOR */
+  .llm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .llm-card { background: #0f1117; border: 2px solid #2d3748; border-radius: 10px; padding: 13px; cursor: pointer; text-align: center; transition: border-color 0.15s; }
+  .llm-card.selected { border-color: #818cf8; background: #1e1b4b; }
+  .llm-card:hover:not(.selected) { border-color: #475569; }
+  .llm-emoji { font-size: 24px; margin-bottom: 6px; }
+  .llm-name { font-size: 13px; font-weight: 600; }
+  .llm-desc { font-size: 11px; color: #64748b; margin-top: 4px; line-height: 1.4; }
+
+  /* BUTTONS */
+  .btn { background: #4f46e5; color: #fff; border: none; border-radius: 8px; padding: 10px 22px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.88; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sm { padding: 7px 14px; font-size: 12px; }
+  .btn-big { font-size: 16px; padding: 14px 40px; }
+
+  /* TEXTAREA */
+  textarea { background: #0f1117; border: 1px solid #2d3748; border-radius: 8px; color: #e2e8f0; font-size: 12px; padding: 10px 12px; width: 100%; font-family: inherit; line-height: 1.6; resize: vertical; outline: none; }
+  textarea:focus { border-color: #4f46e5; }
+
+  /* LOADING */
+  .loading-track { height: 4px; background: #2d3748; border-radius: 2px; overflow: hidden; margin: 12px 0; }
+  .loading-fill { height: 100%; width: 70%; background: #4f46e5; border-radius: 2px; animation: shimmer 1.4s ease-in-out infinite; }
+  @keyframes shimmer { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+
+  /* SCORE GRID */
+  .score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .score-box { background: #0f1117; border-radius: 10px; padding: 13px; text-align: center; }
+  .score-num { font-size: 26px; font-weight: 700; }
+  .score-label { font-size: 11px; color: #64748b; margin-top: 4px; }
+
+  /* STEPS */
+  .step-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+  .step-icon { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; margin-top: 2px; }
+  .step-ok { background: #14532d; color: #4ade80; }
+  .step-warn { background: #431407; color: #fb923c; }
+  .step-text { font-size: 12px; line-height: 1.5; }
+
+  /* DIVIDER */
+  .sep { height: 1px; background: #2d3748; margin: 14px 0; }
+
+  /* RESULTS TABLE */
+  .results-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .results-table th { padding: 9px 11px; text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #2d3748; }
+  .results-table td { padding: 8px 11px; border-bottom: 1px solid #1a1f2e; }
+  .results-table tr:hover td { background: #1e2435; }
+
+  /* STAT GRID */
+  .stat-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 14px; }
+  .stat-box { background: #1a1f2e; border-radius: 10px; padding: 14px; text-align: center; }
+  .stat-num { font-size: 26px; font-weight: 700; }
+  .stat-label { font-size: 11px; color: #64748b; margin-top: 4px; }
+
+  /* BAR CHART */
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar-label { width: 115px; font-size: 12px; color: #94a3b8; text-align: right; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 22px; background: #0f1117; border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 700; color: #fff; transition: width 0.7s ease; }
+
+  /* 2-COL GRID */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 48px 20px; color: #4a5568; }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+  /* ANSWER BOX */
+  .answer-box { background: #0f1117; border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.7; white-space: pre-wrap; max-height: 280px; overflow-y: auto; }
+
+  /* INFO ROW */
+  .info-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #1a1f2e; font-size: 12px; }
+  .info-row:last-child { border-bottom: none; }
+
+  /* PAGE TITLE */
+  .page-title { font-size: 16px; font-weight: 700; margin-bottom: 3px; }
+  .page-sub { font-size: 12px; color: #64748b; margin-bottom: 16px; }
+
+  /* ALERT */
+  .alert { background: #2d1a00; border: 1px solid #92400e; border-radius: 8px; padding: 12px 16px; font-size: 12px; color: #fcd34d; margin-bottom: 14px; }
+  .alert a { color: #93c5fd; }
+
+  @media (max-width: 600px) {
+    .llm-grid { grid-template-columns: 1fr; }
+    .score-grid, .stat-grid { grid-template-columns: 1fr 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">📐</div>
+  <div>
+    <div class="header-title">GéoLLM Evaluator</div>
+    <div class="header-sub">Comparaison de LLMs sur des problèmes de géométrie collège</div>
+  </div>
+</div>
+
+<div class="api-bar">
+  <label for="api-key-input">🔑 Clé API Anthropic :</label>
+  <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." oninput="updateApiStatus()" />
+  <span class="api-status missing" id="api-status">Clé manquante</span>
+  <a class="info-link" href="https://console.anthropic.com/account/keys" target="_blank">→ Obtenir une clé gratuite</a>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('dataset')">📚 Dataset (20 problèmes)</div>
+  <div class="tab" onclick="switchTab('test')">🤖 Test LLM</div>
+  <div class="tab" id="results-tab" onclick="switchTab('results')">📊 Résultats (0)</div>
+</div>
+
+<div class="content">
+
+  <!-- ===================== DATASET ===================== -->
+  <div class="page active" id="page-dataset">
+    <div class="page-title">Dataset de géométrie collège</div>
+    <div class="page-sub">20 problèmes couvrant triangles, cercles, quadrilatères, angles et similitude. Cliquez pour sélectionner et tester.</div>
+    <div class="problem-grid" id="problem-grid"></div>
+  </div>
+
+  <!-- ===================== TEST ===================== -->
+  <div class="page" id="page-test">
+    <div class="page-title">Interface de test LLM</div>
+    <div class="page-sub">Choisissez un profil LLM, un problème, puis lancez l'évaluation complète.</div>
+
+    <div class="card">
+      <div class="card-title">Profil LLM à tester</div>
+      <div class="llm-grid" id="llm-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Problème sélectionné</div>
+      <div id="active-problem-display">
+        <div style="font-size:13px;color:#4a5568">👆 Cliquez sur un problème dans le Dataset, ou saisissez un problème personnalisé ci-dessous.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Problème personnalisé</div>
+      <textarea id="custom-input" rows="3" placeholder="Ex: Dans un triangle ABC rectangle en A, AB = 6 cm et BC = 10 cm. Calculer AC."></textarea>
+      <button class="btn btn-sm" style="margin-top:10px" onclick="useCustom()">Utiliser ce problème</button>
+    </div>
+
+    <div style="text-align:center;margin:20px 0">
+      <button class="btn btn-big" id="run-btn" onclick="runTest()">🚀 Lancer l'évaluation</button>
+    </div>
+
+    <div id="test-output"></div>
+  </div>
+
+  <!-- ===================== RESULTS ===================== -->
+  <div class="page" id="page-results">
+    <div class="page-title">Tableau de bord des résultats</div>
+    <div class="page-sub">Analyse comparative des profils LLM sur tous les tests effectués.</div>
+    <div id="results-content">
+      <div class="empty"><div class="empty-icon">🔬</div><div>Aucun test effectué.<br>Allez dans "Test LLM" pour commencer.</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const PROBLEMS = [
+  { id:1,  text:"Dans un triangle ABC, AB=5cm, BC=12cm. L'angle B est droit. Calculer AC.", category:"Pythagore", difficulty:"Facile", answer:"AC = 13 cm" },
+  { id:2,  text:"Un cercle a un rayon de 7 cm. Calculer son aire et son périmètre.", category:"Cercle", difficulty:"Facile", answer:"Aire = 49π ≈ 153,9 cm². Périmètre = 14π ≈ 44 cm" },
+  { id:3,  text:"Dans un triangle ABC, les angles A=45° et B=75°. Trouver l'angle C.", category:"Angles", difficulty:"Facile", answer:"C = 60°" },
+  { id:4,  text:"Un rectangle a une longueur de 8 cm et une largeur de 5 cm. Calculer sa diagonale.", category:"Pythagore", difficulty:"Facile", answer:"Diagonale ≈ 9,43 cm" },
+  { id:5,  text:"Un losange a ses diagonales qui mesurent 10 cm et 6 cm. Calculer son aire.", category:"Quadrilatères", difficulty:"Moyen", answer:"Aire = 30 cm²" },
+  { id:6,  text:"Deux droites parallèles sont coupées par une sécante. Un angle alterno-interne mesure 65°. Quel est l'autre angle alterno-interne ?", category:"Angles", difficulty:"Facile", answer:"65° (angles alterno-internes égaux)" },
+  { id:7,  text:"Un triangle équilatéral a un côté de 6 cm. Calculer sa hauteur et son aire.", category:"Triangles", difficulty:"Moyen", answer:"Hauteur = 3√3 ≈ 5,2 cm. Aire = 9√3 ≈ 15,6 cm²" },
+  { id:8,  text:"Dans un cercle de rayon 5 cm, une corde est à 3 cm du centre. Calculer la longueur de cette corde.", category:"Cercle", difficulty:"Moyen", answer:"Corde = 8 cm" },
+  { id:9,  text:"Un trapèze a les bases parallèles de 8 cm et 12 cm, et une hauteur de 5 cm. Calculer son aire.", category:"Quadrilatères", difficulty:"Moyen", answer:"Aire = 50 cm²" },
+  { id:10, text:"Dans un triangle ABC, le médian AM vaut la moitié de BC. Quel est l'angle A ?", category:"Triangles", difficulty:"Difficile", answer:"Angle A = 90°" },
+  { id:11, text:"Un triangle isocèle ABC (AB=AC=10 cm) a BC=12 cm. Calculer la hauteur issue de A.", category:"Triangles", difficulty:"Moyen", answer:"Hauteur = 8 cm" },
+  { id:12, text:"L'angle inscrit dans un demi-cercle vaut combien ? Justifier.", category:"Cercle", difficulty:"Moyen", answer:"90° (théorème de Thalès)" },
+  { id:13, text:"Un carré a une diagonale de 10 cm. Calculer le côté et l'aire du carré.", category:"Quadrilatères", difficulty:"Moyen", answer:"Côté = 5√2 ≈ 7,07 cm. Aire = 50 cm²" },
+  { id:14, text:"Dans un triangle ABC, D est un point sur BC tel que AD ⊥ BC. AB=13, BC=14, AC=15. Calculer AD.", category:"Triangles", difficulty:"Difficile", answer:"AD = 12 cm" },
+  { id:15, text:"Deux cercles concentriques ont des rayons de 3 cm et 7 cm. Calculer l'aire de la couronne circulaire.", category:"Cercle", difficulty:"Moyen", answer:"40π ≈ 125,7 cm²" },
+  { id:16, text:"Un angle au centre mesure 120°. Le rayon est 6 cm. Calculer l'aire du secteur angulaire.", category:"Cercle", difficulty:"Moyen", answer:"12π ≈ 37,7 cm²" },
+  { id:17, text:"Dans un triangle rectangle, la somme des deux angles aigus est toujours égale à combien ?", category:"Angles", difficulty:"Facile", answer:"90°" },
+  { id:18, text:"Un parallélogramme a une base de 9 cm et une hauteur de 4 cm. Calculer son aire.", category:"Quadrilatères", difficulty:"Facile", answer:"Aire = 36 cm²" },
+  { id:19, text:"Deux triangles semblables, rapport 3/2. Le petit a un périmètre de 18 cm. Quel est le périmètre du grand ?", category:"Similitude", difficulty:"Moyen", answer:"27 cm" },
+  { id:20, text:"Dans un triangle ABC, la médiatrice de BC passe par A. Que peut-on conclure sur le triangle ?", category:"Triangles", difficulty:"Difficile", answer:"AB = AC → triangle isocèle" },
+];
+
+const PROFILES = [
+  { name:"Expert Formel", emoji:"🧠", desc:"Raisonnement rigoureux, formules et justifications mathématiques complètes", color:"#4f46e5",
+    system:"Tu es un assistant mathématique expert. Résous ce problème de géométrie collège avec une rigueur totale : identifie les données, cite le théorème utilisé, écris les calculs détaillés avec formules, donne la réponse finale clairement." },
+  { name:"Rapide Direct", emoji:"⚡", desc:"Va à l'essentiel, concis, peut sauter des justifications", color:"#0ea5e9",
+    system:"Tu es un assistant qui résout des problèmes de géométrie rapidement. Va droit au but : méthode et réponse en peu de lignes. Évite les longues justifications, reste concis." },
+  { name:"Pédagogique", emoji:"📖", desc:"Explique étape par étape pour des élèves de collège", color:"#0d9488",
+    system:"Tu es un professeur bienveillant qui explique la géométrie à des élèves de collège. Explique simplement ce qu'on cherche, rappelle le théorème en mots simples, guide pas à pas avec des explications claires et encourageantes." }
+];
+
+const ERR_CLASS = { aucune:"badge-err-none", calcul:"badge-err-calcul", logique:"badge-err-logique", visuelle:"badge-err-visuelle" };
+const DIFF_CLASS = { Facile:"badge-green", Moyen:"badge-orange", Difficile:"badge-purple" };
+
+let selectedProblem = null;
+let activeText = null;
+let selectedLLM = 0;
+let allResults = [];
+
+/* ---- INIT ---- */
+function init() {
+  renderProblems();
+  renderLLMGrid();
+}
+
+function renderProblems() {
+  document.getElementById('problem-grid').innerHTML = PROBLEMS.map(p => `
+    <div class="problem-card ${selectedProblem?.id===p.id?'selected':''}" onclick="pickProblem(${p.id})">
+      <div class="problem-num">Problème #${p.id}</div>
+      <div class="problem-text">${p.text}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span class="badge badge-blue">${p.category}</span>
+        <span class="badge ${DIFF_CLASS[p.difficulty]}">${p.difficulty}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderLLMGrid() {
+  document.getElementById('llm-grid').innerHTML = PROFILES.map((l,i) => `
+    <div class="llm-card ${selectedLLM===i?'selected':''}" onclick="pickLLM(${i})">
+      <div class="llm-emoji">${l.emoji}</div>
+      <div class="llm-name">${l.name}</div>
+      <div class="llm-desc">${l.desc}</div>
+    </div>
+  `).join('');
+}
+
+/* ---- NAVIGATION ---- */
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['dataset','test','results'][i]===tab));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+tab).classList.add('active');
+  if (tab==='results') renderResults();
+}
+
+/* ---- API STATUS ---- */
+function updateApiStatus() {
+  const key = document.getElementById('api-key-input').value.trim();
+  const el = document.getElementById('api-status');
+  if (key.startsWith('sk-ant')) {
+    el.textContent = '✓ Clé détectée'; el.className = 'api-status ok';
+  } else {
+    el.textContent = 'Clé manquante'; el.className = 'api-status missing';
+  }
+}
+
+function getKey() { return document.getElementById('api-key-input').value.trim(); }
+
+/* ---- PROBLEM SELECTION ---- */
+function pickProblem(id) {
+  selectedProblem = PROBLEMS.find(p=>p.id===id);
+  activeText = selectedProblem.text;
+  renderProblems();
+  document.getElementById('active-problem-display').innerHTML = `
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <span style="font-size:20px">📐</span>
+      <div>
+        <div style="font-size:13px;line-height:1.6;margin-bottom:7px">${selectedProblem.text}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <span class="badge badge-blue">${selectedProblem.category}</span>
+          <span class="badge ${DIFF_CLASS[selectedProblem.difficulty]}">${selectedProblem.difficulty}</span>
+        </div>
+        <div style="font-size:11px;color:#4ade80;margin-top:7px">✅ Réponse attendue : ${selectedProblem.answer}</div>
+      </div>
+    </div>`;
+  switchTab('test');
+}
+
+function pickLLM(i) {
+  selectedLLM = i;
+  renderLLMGrid();
+}
+
+function useCustom() {
+  const txt = document.getElementById('custom-input').value.trim();
+  if (!txt) return;
+  selectedProblem = null;
+  activeText = txt;
+  document.getElementById('active-problem-display').innerHTML = `
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <span style="font-size:20px">✏️</span>
+      <div style="font-size:13px;line-height:1.6">${txt}</div>
+    </div>`;
+}
+
+/* ---- API CALL ---- */
+async function callClaude(system, userMsg) {
+  const key = getKey();
+  if (!key) throw new Error("Aucune clé API saisie. Entrez votre clé en haut de la page.");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+    body: JSON.stringify({ model:"claude-sonnet-4-20250514", max_tokens:1000, system, messages:[{role:"user",content:userMsg}] })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content[0].text;
+}
+
+/* ---- RUN TEST ---- */
+async function runTest() {
+  if (!activeText) { alert("Sélectionnez ou saisissez un problème d'abord."); return; }
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true; btn.textContent = "⏳ Évaluation en cours...";
+  const out = document.getElementById('test-output');
+  out.innerHTML = `<div class="card"><div class="card-title">${PROFILES[selectedLLM].emoji} ${PROFILES[selectedLLM].name} — résolution en cours...</div><div class="loading-track"><div class="loading-fill"></div></div><div style="font-size:12px;color:#64748b">Appel 1/2 : résolution du problème...</div></div>`;
+
+  try {
+    const llmAnswer = await callClaude(PROFILES[selectedLLM].system, "Problème de géométrie :\n" + activeText);
+
+    out.innerHTML = `<div class="card"><div class="card-title">⚙️ Évaluation du raisonnement...</div><div class="loading-track"><div class="loading-fill"></div></div><div style="font-size:12px;color:#64748b">Appel 2/2 : évaluation de la réponse...</div></div>`;
+
+    const expectedLine = selectedProblem ? `\nRÉPONSE ATTENDUE: ${selectedProblem.answer}` : "";
+    const evalPrompt = `Évalue cette réponse à un problème de géométrie collège.
+PROBLÈME: ${activeText}${expectedLine}
+RÉPONSE LLM: ${llmAnswer}
+Réponds UNIQUEMENT en JSON valide sans backticks ni markdown:
+{"reponse_correcte":true,"score_raisonnement":12,"etapes":[{"etape":"Identification des données","ok":true,"commentaire":"..."},{"etape":"Théorème utilisé","ok":true,"commentaire":"..."},{"etape":"Calculs","ok":true,"commentaire":"..."},{"etape":"Réponse finale","ok":true,"commentaire":"..."}],"type_erreur":"aucune","commentaire_global":"..."}`;
+
+    const evalRaw = await callClaude("Tu évalues du raisonnement mathématique. Réponds uniquement en JSON valide, sans backticks.", evalPrompt);
+    let evaluation;
+    try { evaluation = JSON.parse(evalRaw.replace(/```json|```/g,"").trim()); }
+    catch { evaluation = {reponse_correcte:false,score_raisonnement:7,etapes:[],type_erreur:"calcul",commentaire_global:evalRaw}; }
+
+    const r = { problem:activeText, llm:PROFILES[selectedLLM].name, llmIdx:selectedLLM, answer:llmAnswer, evaluation, time:new Date().toLocaleTimeString() };
+    allResults.push(r);
+    document.getElementById('results-tab').textContent = `📊 Résultats (${allResults.length})`;
+    renderTestResult(r, out);
+  } catch(e) {
+    out.innerHTML = `<div class="card" style="border-color:#7f1d1d"><div class="card-title" style="color:#f87171">❌ Erreur</div><div style="font-size:12px;color:#f87171">${e.message}</div></div>`;
+  }
+
+  btn.disabled = false; btn.textContent = "🚀 Lancer l'évaluation";
+}
+
+function renderTestResult(r, container) {
+  const ev = r.evaluation;
+  const ec = ERR_CLASS[ev.type_erreur||"aucune"] || "badge-err-none";
+  container.innerHTML = `
+    <div class="card">
+      <div class="card-title">📊 Résultats — ${r.llm} — ${r.time}</div>
+      <div class="score-grid">
+        <div class="score-box">
+          <div class="score-num" style="color:${ev.reponse_correcte?'#4ade80':'#f87171'}">${ev.reponse_correcte?'✓ Oui':'✗ Non'}</div>
+          <div class="score-label">Réponse exacte</div>
+        </div>
+        <div class="score-box">
+          <div class="score-num" style="color:#818cf8">${ev.score_raisonnement}/15</div>
+          <div class="score-label">Score raisonnement</div>
+        </div>
+        <div class="score-box">
+          <div style="margin-top:4px"><span class="badge ${ec}">${ev.type_erreur||'aucune'}</span></div>
+          <div class="score-label" style="margin-top:7px">Type d'erreur</div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+      <div class="card-title">Évaluation étape par étape</div>
+      ${(ev.etapes||[]).map(e=>`
+        <div class="step-row">
+          <div class="step-icon ${e.ok?'step-ok':'step-warn'}">${e.ok?'✓':'!'}</div>
+          <div class="step-text"><strong>${e.etape}</strong> : ${e.commentaire}</div>
+        </div>`).join('')}
+
+      <div class="sep"></div>
+      <div class="card-title">Commentaire global</div>
+      <div class="answer-box" style="margin-bottom:14px">${ev.commentaire_global}</div>
+
+      <div class="card-title">Réponse complète du LLM</div>
+      <div class="answer-box">${r.answer}</div>
+    </div>`;
+}
+
+/* ---- RESULTS DASHBOARD ---- */
+function renderResults() {
+  const container = document.getElementById('results-content');
+  if (!allResults.length) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">🔬</div><div>Aucun test effectué.<br>Allez dans "Test LLM" pour commencer.</div></div>';
+    return;
+  }
+
+  const total = allResults.length;
+  const correct = allResults.filter(r=>r.evaluation.reponse_correcte).length;
+  const avgScore = (allResults.reduce((s,r)=>s+(r.evaluation.score_raisonnement||0),0)/total).toFixed(1);
+
+  const errCounts = {};
+  allResults.forEach(r=>{ const t=r.evaluation.type_erreur||"aucune"; errCounts[t]=(errCounts[t]||0)+1; });
+
+  container.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-num" style="color:#818cf8">${total}</div><div class="stat-label">Tests effectués</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:#4ade80">${correct}</div><div class="stat-label">Réponses correctes</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:#fb923c">${avgScore}/15</div><div class="stat-label">Score moyen</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Score moyen de raisonnement par profil (/15)</div>
+      ${PROFILES.map((l,i)=>{
+        const r=allResults.filter(x=>x.llmIdx===i);
+        if(!r.length) return `<div class="bar-row"><div class="bar-label">${l.name}</div><div style="font-size:11px;color:#4a5568;padding-left:8px">aucun test</div></div>`;
+        const avg=r.reduce((s,x)=>s+(x.evaluation.score_raisonnement||0),0)/r.length;
+        return `<div class="bar-row">
+          <div class="bar-label">${l.name}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round(avg/15*100)}%;background:${l.color}">${avg.toFixed(1)}/15</div></div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Analyse des erreurs</div>
+        ${["aucune","calcul","logique","visuelle"].map(t=>{
+          if(!errCounts[t]) return '';
+          return `<div class="info-row"><span class="badge ${ERR_CLASS[t]}">${t}</span><span style="font-weight:600">${errCounts[t]} cas</span></div>`;
+        }).join('')}
+      </div>
+      <div class="card">
+        <div class="card-title">Taux de réussite par profil</div>
+        ${PROFILES.map((l,i)=>{
+          const r=allResults.filter(x=>x.llmIdx===i);
+          if(!r.length) return `<div class="info-row"><span style="color:#94a3b8">${l.name}</span><span style="color:#4a5568">—</span></div>`;
+          const pct=Math.round(r.filter(x=>x.evaluation.reponse_correcte).length/r.length*100);
+          return `<div class="info-row"><span style="color:#94a3b8">${l.name}</span><span style="font-weight:600;color:${pct>=70?'#4ade80':pct>=40?'#fb923c':'#f87171'}">${pct}%</span></div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Historique complet des tests</div>
+      <table class="results-table">
+        <thead><tr><th>#</th><th>Problème</th><th>LLM</th><th>Correct</th><th>Score</th><th>Erreur</th><th>Heure</th></tr></thead>
+        <tbody>
+          ${allResults.map((r,i)=>`
+            <tr>
+              <td style="color:#64748b">${i+1}</td>
+              <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.problem.substring(0,55)}…</td>
+              <td><span class="badge badge-purple">${r.llm}</span></td>
+              <td style="color:${r.evaluation.reponse_correcte?'#4ade80':'#f87171'};font-weight:600">${r.evaluation.reponse_correcte?'✓':'✗'}</td>
+              <td style="font-weight:600">${r.evaluation.score_raisonnement}/15</td>
+              <td><span class="badge ${ERR_CLASS[r.evaluation.type_erreur||'aucune']}">${r.evaluation.type_erreur||'aucune'}</span></td>
+              <td style="color:#64748b">${r.time}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+init();
+</script>
+</body>
+</html>
